@@ -1,0 +1,166 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+#
+# templates/module_template.yaml
+# Canonical reference template for schemablock schema_version "1.0".
+#
+# Editor & Schema Usage:
+#   - Line 1 activates live autocomplete, hover docs, and inline validation in
+#     any editor running yaml-language-server (Kate LSP Client, Emacs eglot /
+#     lsp-mode, or VS Code with the Red Hat YAML extension).
+#   - Keep line 1 when copying this file into modules/<your_module>.yaml
+#     (the relative path ../schemas/module.schema.json works from both folders).
+#   - Using nano or checking from the terminal? Run the full Python validator
+#     (which also checks duplicate keys, cross-references, and unit ranges):
+#       python3 tools/validate_module.py --strict modules/<your_module>.yaml
+#
+# Global rules enforced by tools/validate_module.py:
+# Must pass: python3 tools/validate_module.py --strict templates/module_template.yaml
+#
+# Global rules enforced by tools/validate_module.py:
+#   - Duplicate mapping keys are rejected (UniqueKeySafeLoader).
+#   - Identifiers (module.id, domain/interface/signal/variant IDs): ^[a-z][a-z0-9_]*$
+#   - Units/ranges: number + optional SI prefix [pnumµkKMG] + optional unit
+#     [V|A|Hz|F|H|ohm|ohms|Ω|W|mm|mil]; ranges use "-" or "..".
+#   - Allowed top-level keys:
+#       Required: schema_version, module, power_domains, interfaces, visual, exports
+#       Optional: parameters, physical_variants, constraints, changelog
+#   - UI-only keys (color, svg_icon, pin_anchors, canvas_pos) belong only under 'visual'.
+
+schema_version: "1.0"                  # Quoted MAJOR.MINOR (or MAJOR.MINOR.PATCH)
+
+module:
+  id: example_module                   # snake_case
+  name: "Example Module Template"      # Non-empty string
+  version: "0.1.0"                     # SemVer string (X.Y.Z)
+  category: example_category           # Recommended (warns if omitted)
+  description: "Short functional description."
+  tags:
+    - template
+  upstream:                            # Mapping or null
+    repo: null
+    forked_from: null
+    base_version: null
+
+power_domains:                         # Non-empty mapping
+  vdd:
+    voltage: "3.0V-3.6V"               # REQUIRED; valid unit or range string
+    nominal: "3.3V"                    # Optional; valid unit string
+    direction: consumer                # consumer | provider | passthrough | bidirectional | ground
+    max_current: "50mA"                # Optional; valid unit string
+    notes: "Logic supply domain."
+  gnd:
+    voltage: "0V"
+    direction: ground
+
+interfaces:                            # Non-empty mapping
+  pwr_in:
+    protocol: power_rail               # Non-empty string
+    direction: power                   # input | output | bidirectional | power | ground
+    required: true                     # Boolean (true/false)
+    power_domain: vdd                  # Must exist in power_domains, or "external" / "none"
+    signals:                           # Non-empty mapping; names must be snake_case
+      vdd:
+        role: supply_in                # Recommended (warns if omitted)
+      gnd:
+        role: ground_ref
+
+  bus_if:
+    protocol: i2c
+    direction: bidirectional
+    required: false
+    power_domain: vdd
+    bus_speed: "400kHz"                # Optional; valid unit string
+    signals:
+      scl:
+        role: clock
+      sda:
+        role: data
+
+parameters:                            # Optional mapping
+  physical_variant:                    # Special name: options cross-checked against physical_variants
+    label: "Physical Form Factor"
+    type: enum                         # enum | string | number | unit | boolean
+    options: ["default_pkg"]
+    default: "default_pkg"
+  enable_pullups:
+    label: "Enable Pull-Ups"
+    type: boolean
+    default: true
+  pullup_value:
+    label: "Pull-Up Resistance"
+    type: unit
+    default: "4.7kΩ"
+    depends_on:                        # Keys must exist in parameters
+      enable_pullups: true
+  instance_count:
+    label: "Instance Count"
+    type: number
+    default: 1
+    min: 1
+    max: 8
+  notes_override:
+    label: "Custom Note"
+    type: string
+    default: ""
+
+physical_variants:                     # Optional (warns if omitted)
+  default_pkg:
+    description: "Example footprint variant."
+    kicad_footprint: "Library:Footprint"  # Warns if missing ":"
+    dimensions_mm:                     # Optional; positive width & height
+      width: 10.0
+      height: 10.0
+    pin_map:                           # pin -> "interface_id.signal_name"
+      1: pwr_in.vdd
+      2: pwr_in.gnd
+      3: bus_if.scl
+      4: bus_if.sda
+
+visual:
+  display_name: "Example"
+  size:
+    width: 160                         # Positive number
+    height: 100                        # Positive number
+  color: "#4a5568"
+  svg_icon: "icons/example_module.svg"
+  pin_anchors:                         # Every interface id should have an anchor (warns if missing)
+    pwr_in:
+      side: top                        # top | bottom | left | right
+      offset: 0.5                      # Number in [0.0, 1.0]
+      label: "PWR"
+    bus_if:
+      side: left
+      offset: 0.5
+      label: "I2C"
+
+exports:
+  kicad:
+    lib_source: local                  # local | standard | hybrid
+    symbol: "Library:Symbol"           # Warns if missing ":"
+    default_variant: "default_pkg"     # Must exist in physical_variants
+    properties:
+      Reference_Prefix: "U"
+      Value: "EXAMPLE"
+      Datasheet: ""
+
+  spice:
+    enabled: true                      # If true, subckt_name & pin_order are required
+    subckt_name: "EXAMPLE_MODULE"
+    model_file: "spice/example_module.lib"
+    pin_order:                         # Every entry must match "interface_id.signal_name"
+      - pwr_in.vdd
+      - pwr_in.gnd
+      - bus_if.scl
+      - bus_if.sda
+
+constraints:                           # Optional list of cross-module rule definitions
+  - id: example_constraint
+    type: voltage_domain_match
+    interface: bus_if
+    severity: error
+    message: "Replace with module-specific design rule."
+
+changelog:                             # Optional list
+  - version: "0.1.0"
+    date: "2026-12-22"
+    note: "Initial canonical template."

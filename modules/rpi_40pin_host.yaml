@@ -1,0 +1,534 @@
+# yaml-language-server: $schema=../schemas/module.schema.json
+#
+# modules/rpi_40pin_host.yaml
+# Host carrier block representing a standard Raspberry Pi 40-pin (J8) header.
+# All keys are unique (compatible with UniqueKeySafeLoader).
+
+schema_version: "1.0"
+
+module:
+  id: rpi_40pin_host
+  name: "Raspberry Pi 40-Pin Host Header"
+  version: "0.1.0"
+  category: host_controller
+  role: host_carrier
+  logic_family: LVCMOS_3V3
+  five_volt_tolerant: false
+  description: >
+    Standard 2x20 (2.54 mm) Raspberry Pi GPIO expansion header providing
+    3.3V/5V power rails, I2C1 with onboard pull-ups, SPI0, UART0, and
+    3.3V-only general-purpose I/O.
+  tags:
+    - host
+    - raspberry-pi
+    - gpio-40pin
+    - i2c-master
+  license: MIT
+  upstream:
+    repo: null
+    forked_from: null
+    base_version: null
+
+power_domains:
+  gnd:
+    voltage: "0V"
+    nominal: "0V"
+    direction: ground
+    header_pins: [6, 9, 14, 20, 25, 30, 34, 39]
+    notes: "Common circuit reference."
+  pwr_3v3:
+    voltage: "3.14V-3.47V"
+    nominal: "3.3V"
+    direction: provider
+    max_current: "500mA"
+    tolerance: "5%"
+    max_current_param: rail_3v3_max_current_ma
+    reference: gnd
+    header_pins: [1, 17]
+    notes: "3.3V rail provided by host; override max_current_param per Pi model and PSU."
+  pwr_5v:
+    voltage: "4.75V-5.25V"
+    nominal: "5.0V"
+    direction: provider
+    max_current: "1000mA"
+    tolerance: "5%"
+    max_current_param: rail_5v_max_current_ma
+    reference: gnd
+    header_pins: [2, 4]
+    notes: "5V rail provided by host; override max_current_param per Pi model and PSU."
+
+interfaces:
+  pwr_3v3:
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_3v3
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
+      v3v3:
+        role: supply_out
+        header_pins: [1, 17]
+
+  pwr_5v:
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_5v
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
+      v5v:
+        role: supply_out
+        header_pins: [2, 4]
+
+  gnd:
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
+      gnd:
+        role: ground_ref
+        header_pins: [6, 9, 14, 20, 25, 30, 34, 39]
+
+  i2c1:
+    protocol: i2c
+    direction: bidirectional
+    required: true
+    power_domain: pwr_3v3
+    bus_speed: "100kHz"
+    clock_param: i2c1_clock_khz
+    electrical_level_v: 3.3
+    five_volt_tolerant: false
+    internal_pullup:
+      present: true
+      rail: pwr_3v3
+      resistance_param: i2c1_onboard_pullup_ohms
+    connection_rules:
+      allow_multiple: true
+      shared_bus: true
+      requires_pullups: false
+    signals:
+      sda:
+        role: data
+        header_pin: 3
+        mcu_name: GPIO2
+        alt: I2C1_SDA
+        electrical_type: open_drain_io
+      scl:
+        role: clock
+        header_pin: 5
+        mcu_name: GPIO3
+        alt: I2C1_SCL
+        electrical_type: open_drain_io
+
+  i2c0_id:
+    protocol: i2c
+    direction: bidirectional
+    required: false
+    power_domain: pwr_3v3
+    bus_speed: "100kHz"
+    electrical_level_v: 3.3
+    five_volt_tolerant: false
+    reserved: true
+    reserved_reason: "Reserved for HAT ID EEPROM detection unless allow_hat_id_pins is true."
+    connection_rules:
+      allow_multiple: true
+      shared_bus: true
+    signals:
+      id_sd:
+        role: data
+        header_pin: 27
+        mcu_name: GPIO0
+        alt: ID_SD_I2C0_SDA
+        electrical_type: open_drain_io
+      id_sc:
+        role: clock
+        header_pin: 28
+        mcu_name: GPIO1
+        alt: ID_SC_I2C0_SCL
+        electrical_type: open_drain_io
+
+  uart0:
+    protocol: uart
+    direction: bidirectional
+    required: false
+    power_domain: pwr_3v3
+    electrical_level_v: 3.3
+    five_volt_tolerant: false
+    signals:
+      tx:
+        role: transmit
+        header_pin: 8
+        mcu_name: GPIO14
+        alt: UART0_TX
+        electrical_type: output
+      rx:
+        role: receive
+        header_pin: 10
+        mcu_name: GPIO15
+        alt: UART0_RX
+        electrical_type: input
+
+  spi0:
+    protocol: spi
+    direction: bidirectional
+    required: false
+    power_domain: pwr_3v3
+    electrical_level_v: 3.3
+    five_volt_tolerant: false
+    signals:
+      mosi:
+        role: data_out
+        header_pin: 19
+        mcu_name: GPIO10
+        alt: SPI0_MOSI
+        electrical_type: output
+      miso:
+        role: data_in
+        header_pin: 21
+        mcu_name: GPIO9
+        alt: SPI0_MISO
+        electrical_type: input
+      sclk:
+        role: clock
+        header_pin: 23
+        mcu_name: GPIO11
+        alt: SPI0_SCLK
+        electrical_type: output
+      ce0_n:
+        role: chip_select_0_n
+        header_pin: 24
+        mcu_name: GPIO8
+        alt: SPI0_CE0_N
+        electrical_type: output
+      ce1_n:
+        role: chip_select_1_n
+        header_pin: 26
+        mcu_name: GPIO7
+        alt: SPI0_CE1_N
+        electrical_type: output
+
+  gpio_spare:
+    protocol: gpio
+    direction: bidirectional
+    required: false
+    power_domain: pwr_3v3
+    electrical_level_v: 3.3
+    five_volt_tolerant: false
+    signals:
+      gpio4:
+        role: gpio_io
+        header_pin: 7
+        alt: GPCLK0
+        note: "Also default Linux w1-gpio pin; avoid contention if using an I2C 1-Wire bridge."
+      gpio17:
+        role: gpio_io
+        header_pin: 11
+      gpio18:
+        role: gpio_io
+        header_pin: 12
+        alt: PCM_CLK_PWM0
+      gpio27:
+        role: gpio_io
+        header_pin: 13
+      gpio22:
+        role: gpio_io
+        header_pin: 15
+      gpio23:
+        role: gpio_io
+        header_pin: 16
+      gpio24:
+        role: gpio_io
+        header_pin: 18
+      gpio25:
+        role: gpio_io
+        header_pin: 22
+      gpio5:
+        role: gpio_io
+        header_pin: 29
+      gpio6:
+        role: gpio_io
+        header_pin: 31
+      gpio12:
+        role: gpio_io
+        header_pin: 32
+        alt: PWM0
+      gpio13:
+        role: gpio_io
+        header_pin: 33
+        alt: PWM1
+      gpio19:
+        role: gpio_io
+        header_pin: 35
+        alt: PCM_FS_SPI1_MISO
+      gpio16:
+        role: gpio_io
+        header_pin: 36
+      gpio26:
+        role: gpio_io
+        header_pin: 37
+      gpio20:
+        role: gpio_io
+        header_pin: 38
+        alt: PCM_DIN_SPI1_MOSI
+      gpio21:
+        role: gpio_io
+        header_pin: 40
+        alt: PCM_DOUT_SPI1_SCLK
+
+parameters:
+  # Override per target board (e.g., Pi Zero vs Pi 4 vs Pi 5) and PSU rating.
+  rail_3v3_max_current_ma:
+    label: "3.3V Downstream Current Budget"
+    type: number
+    unit: mA
+    default: 500
+    min: 50
+    max: 1500
+    description: "Available 3.3V budget allocated to downstream carrier modules."
+  rail_5v_max_current_ma:
+    label: "5V Downstream Current Budget"
+    type: number
+    unit: mA
+    default: 1000
+    min: 100
+    max: 3000
+    description: "Available 5V budget allocated to downstream carrier modules."
+  i2c1_clock_khz:
+    label: "I2C1 Bus Clock (kHz)"
+    type: enum
+    unit: kHz
+    options: [100, 400]
+    default: 100
+    description: "Nominal I2C1 bus clock frequency."
+  i2c1_onboard_pullup_ohms:
+    label: "I2C1 Onboard Pull-Up Resistance"
+    type: number
+    unit: ohm
+    default: 1800
+    min: 100
+    max: 100000
+    description: "Fixed onboard pull-up resistors to 3.3V on GPIO2 (SDA1) and GPIO3 (SCL1)."
+  allow_hat_id_pins:
+    label: "Allow HAT ID EEPROM Pins"
+    type: boolean
+    default: false
+    description: "Allow general-purpose use of pins 27/28 (normally reserved for HAT EEPROM)."
+  physical_variant:
+    label: "Header Form Factor"
+    type: enum
+    options: ["rpi_hat_female_2x20", "rpi_cable_male_2x20"]
+    default: "rpi_hat_female_2x20"
+    description: "Selects HAT socket or shrouded ribbon-cable header footprint."
+
+physical_variants:
+  rpi_hat_female_2x20:
+    description: "Standard 2x20 2.54 mm female socket for HAT / plug-on carrier boards."
+    connector_gender: female
+    mounting: through_hole
+    pitch_mm: 2.54
+    kicad_footprint: "Connector_PinSocket_2.54mm:PinSocket_2x20_P2.54mm_Vertical"
+    pin_map:
+      1: pwr_3v3.v3v3
+      2: pwr_5v.v5v
+      3: i2c1.sda
+      4: pwr_5v.v5v
+      5: i2c1.scl
+      6: gnd.gnd
+      7: gpio_spare.gpio4
+      8: uart0.tx
+      9: gnd.gnd
+      10: uart0.rx
+      11: gpio_spare.gpio17
+      12: gpio_spare.gpio18
+      13: gpio_spare.gpio27
+      14: gnd.gnd
+      15: gpio_spare.gpio22
+      16: gpio_spare.gpio23
+      17: pwr_3v3.v3v3
+      18: gpio_spare.gpio24
+      19: spi0.mosi
+      20: gnd.gnd
+      21: spi0.miso
+      22: gpio_spare.gpio25
+      23: spi0.sclk
+      24: spi0.ce0_n
+      25: gnd.gnd
+      26: spi0.ce1_n
+      27: i2c0_id.id_sd
+      28: i2c0_id.id_sc
+      29: gpio_spare.gpio5
+      30: gnd.gnd
+      31: gpio_spare.gpio6
+      32: gpio_spare.gpio12
+      33: gpio_spare.gpio13
+      34: gnd.gnd
+      35: gpio_spare.gpio19
+      36: gpio_spare.gpio16
+      37: gpio_spare.gpio26
+      38: gpio_spare.gpio20
+      39: gnd.gnd
+      40: gpio_spare.gpio21
+
+  rpi_cable_male_2x20:
+    description: "Shrouded 2x20 2.54 mm male IDC header for ribbon-cable carrier boards."
+    connector_gender: male
+    mounting: through_hole
+    pitch_mm: 2.54
+    kicad_footprint: "Connector_IDC:IDC-Header_2x20_P2.54mm_Vertical"
+    pin_map:
+      1: pwr_3v3.v3v3
+      2: pwr_5v.v5v
+      3: i2c1.sda
+      4: pwr_5v.v5v
+      5: i2c1.scl
+      6: gnd.gnd
+      7: gpio_spare.gpio4
+      8: uart0.tx
+      9: gnd.gnd
+      10: uart0.rx
+      11: gpio_spare.gpio17
+      12: gpio_spare.gpio18
+      13: gpio_spare.gpio27
+      14: gnd.gnd
+      15: gpio_spare.gpio22
+      16: gpio_spare.gpio23
+      17: pwr_3v3.v3v3
+      18: gpio_spare.gpio24
+      19: spi0.mosi
+      20: gnd.gnd
+      21: spi0.miso
+      22: gpio_spare.gpio25
+      23: spi0.sclk
+      24: spi0.ce0_n
+      25: gnd.gnd
+      26: spi0.ce1_n
+      27: i2c0_id.id_sd
+      28: i2c0_id.id_sc
+      29: gpio_spare.gpio5
+      30: gnd.gnd
+      31: gpio_spare.gpio6
+      32: gpio_spare.gpio12
+      33: gpio_spare.gpio13
+      34: gnd.gnd
+      35: gpio_spare.gpio19
+      36: gpio_spare.gpio16
+      37: gpio_spare.gpio26
+      38: gpio_spare.gpio20
+      39: gnd.gnd
+      40: gpio_spare.gpio21
+
+# Non-electrical UI metadata only — ignored by KiCad and SPICE exporters.
+visual:
+  display_name: "RPi 40-Pin Host"
+  node_type: host_carrier
+  size:
+    width: 260
+    height: 320
+  color: "#C51A4A"
+  svg_icon: "icons/raspberry_pi_header.svg"
+  pin_anchors:
+    pwr_5v:
+      side: top
+      offset: 0.35
+      label: "5V"
+    pwr_3v3:
+      side: top
+      offset: 0.65
+      label: "3V3"
+    gnd:
+      side: bottom
+      offset: 0.5
+      label: "GND"
+    i2c0_id:
+      side: left
+      offset: 0.5
+      label: "ID_I2C0"
+    i2c1:
+      side: right
+      offset: 0.2
+      label: "I2C1"
+    uart0:
+      side: right
+      offset: 0.4
+      label: "UART0"
+    spi0:
+      side: right
+      offset: 0.6
+      label: "SPI0"
+    gpio_spare:
+      side: right
+      offset: 0.8
+      label: "GPIO"
+
+exports:
+  kicad:
+    lib_source: hybrid
+    symbol: "Connector_Generic:Conn_02x20_Odd_Even"
+    jinja_template: "templates/kicad_host_header.kicad_sym.j2"
+    default_variant: "rpi_hat_female_2x20"
+    footprint_from_variant: true
+    dnp: false
+    properties:
+      Reference_Prefix: "J"
+      Value: "RPi_40Pin_Header"
+      Datasheet: ""
+
+  spice:
+    enabled: true
+    subckt_name: "RPI_40PIN_HOST"
+    model_file: "spice/rpi_40pin_host.lib"
+    model_template: "templates/spice_host_rails.lib.j2"
+    pin_order:
+      - pwr_3v3.v3v3
+      - pwr_5v.v5v
+      - gnd.gnd
+      - i2c1.sda
+      - i2c1.scl
+    default_params:
+      V_3V3: "3.3V"
+      V_5V: "5.0V"
+      RPULL_I2C1: "1.8k"
+    rail_sources:
+      pwr_3v3: "V_3V3 PWR_3V3 GND DC 3.3"
+      pwr_5v: "V_5V PWR_5V GND DC 5.0"
+    i2c_pullup_netlist:
+      R_SDA_PU: "R_SDA_PU PWR_3V3 SDA1 {i2c1_onboard_pullup_ohms}"
+      R_SCL_PU: "R_SCL_PU PWR_3V3 SCL1 {i2c1_onboard_pullup_ohms}"
+
+constraints:
+  - id: no_5v_on_3v3_logic
+    type: voltage_domain_limit
+    interface: i2c1
+    severity: error
+    message: "Never connect a 5V signal or 5V pull-up directly to any pin in domain pwr_3v3."
+  - id: i2c1_pullup_floor
+    type: min_parallel_pullup
+    interface: i2c1
+    min_resistance: "1kΩ"
+    severity: warning
+    message: >
+      Warn if a connected I2C1 target adds external pull-ups that drop the
+      combined parallel resistance below 1000 ohm or pull up to pwr_5v.
+  - id: hat_eeprom_pins
+    type: reserved_interface
+    interface: i2c0_id
+    override_param: allow_hat_id_pins
+    severity: warning
+    message: "Flag connections to pins 27 or 28 unless allow_hat_id_pins is true."
+  - id: rail_current_budget
+    type: max_current_budget
+    severity: error
+    message: "Sum of downstream load currents on pwr_3v3 and pwr_5v must not exceed max_current_param."
+
+changelog:
+  - version: "0.1.0"
+    date: "2026-12-22"
+    note: "Aligned Raspberry Pi 40-pin host carrier module to schema_version 1.0."

@@ -55,3 +55,44 @@ npm start
 ## Roadmap & Documentation
 
 See [`PROJECT_PLAN.md`](PROJECT_PLAN.md) for the full feature roadmap, borrowed EDA concepts, KiCad/Python backend priorities, and phased task checklist.
+
+## Module Schema & Editor Integration
+
+Module definitions under `modules/` follow `schemas/module.schema.json` (JSON Schema Draft-07) alongside the deeper semantic checks in `tools/validate_module.py`.
+
+Start every module YAML (and `templates/module_template.yaml`) with this modeline on line 1:
+
+```yaml
+# yaml-language-server: $schema=../schemas/module.schema.json
+```
+
+### Live Autocomplete & Inline Validation (Kate, Emacs, VS Code)
+
+First check whether `yaml-language-server` is already installed (`which yaml-language-server`). If not, install it via your package manager or npm:
+
+```bash
+npm install -g yaml-language-server
+```
+
+* **Kate:**
+  1. Open **Settings → Configure Kate… → Plugins**, check **LSP Client**, and click **Apply** (the **LSP Client** sidebar entry appears only after clicking Apply).
+  2. Recent Kate versions already include `yaml-language-server` in **Default Server Settings**, so reopening a module YAML file usually activates autocomplete, hover docs, and **Diagnostics** immediately.
+  3. On older Kate versions where YAML does not attach automatically, add the following under **LSP Client → User Server Settings** (or save it directly to `~/.config/kate/lspclient/settings.json`) and restart Kate:
+     ```json
+     {
+       "servers": {
+         "yaml": {
+           "command": ["yaml-language-server", "--stdio"],
+           "highlightingModeRegex": "^YAML$"
+         }
+       }
+     }
+     ```
+* **Emacs (GUI or terminal `emacs -nw`):** With `yaml-mode` (or built-in `yaml-ts-mode`) and `eglot` (built into Emacs 29+) or `lsp-mode`, ensure `yaml-language-server` is on your `PATH` and run `M-x eglot` in any module YAML buffer. Works identically over SSH with `emacs -nw`.
+* **VS Code / VSCodium:** Install the Red Hat **YAML** extension; it honors the line-1 modeline automatically (or maps `modules/*.yaml` via `.vscode/settings.json`).
+* **nano / Plain Terminal Workflow:** `nano` does not support LSP or JSON Schema. Edit normally and run the CLI validator after saving:
+  ```bash
+  python3 tools/validate_module.py --strict templates/module_template.yaml modules/
+  ```
+
+> **Why both JSON Schema and `validate_module.py`?** JSON Schema powers instant editor feedback (keys, types, enums, regexes), while `tools/validate_module.py` enforces checks JSON Schema cannot express: rejecting duplicate YAML keys, verifying internal `pin_map`/`power_domain`/`depends_on` cross-references, and validating SI unit ranges.
