@@ -5,7 +5,7 @@
 ## Core Architecture & Guiding Principles
 
 * **Frontend:** React + `@xyflow/react` (React Flow) for visual block-diagramming, drag-and-drop manipulation, dynamic wire routing, and side-panel configuration.
-* **Data Layer:** Plain-text, Git-diffable **YAML** module definitions that strictly separate *visual-only metadata* from *electrical intent*.
+* **Data Layer:** Plain-text, Git-diffable **YAML** module and sheet definitions that strictly separate *visual-only metadata* from *electrical intent*.
 * **Backend (Top Priority):** **Python glue & tooling** (e.g., Jinja2 templates, schema validation, CLI utilities) for deterministic generation and round-tripping with **KiCad**.
 * **Local-First & Offline Ready:** Zero vendor lock-in, no mandatory cloud accounts, and designed for self-hosting or local execution.
 
@@ -16,7 +16,7 @@
 * **Native KiCad Generation:** Use Python + Jinja2 templates to compile YAML module definitions and React Flow netlists directly into clean, editable KiCad schematics, symbols, and project files.
 * **Hierarchical Mirroring:** Align the canvas's block structure with KiCad’s hierarchical sheet architecture so complex systems stay manageable and netlist integrity is preserved.
 * **Strict Visual vs. Electrical Separation:** Unlike DigiKey Scheme-it’s beta KiCad export (which drops non-electronic "System Blocks"), keep visual annotations clearly separated from electrical intent so exporters never leave dangling abstractions.
-* **Python Validation CLI:** Provide lightweight Python scripts to validate YAML schemas, check pin/power domain compatibility, and automate builds in Git hooks or CI.
+* **Python Validation CLI & CI:** Provide lightweight Python scripts to validate YAML schemas, check pin/power domain compatibility, and automate builds in Git hooks or GitHub Actions CI.
 
 ### 2. Visual Bus-Satisfaction & Validation *(Borrowed from Upverter / Geppetto)*
 
@@ -50,20 +50,27 @@
 
 ## Phased Implementation Task List
 
-### Phase 1: Repository Setup & Minimal Prototype
+### Phase 1: Repository Setup, Schemas & Minimal Prototype
 
 * [x] Choose project name (`schemablock` / `schemablock.ca`).
-* [ ] Initialize Git repository with `.gitignore` (excluding `node_modules`) and a setup `README.md`.
-* [ ] Scaffold React app (`create-react-app` or Vite) and install `@xyflow/react` + YAML parser.
-* [x] Define the baseline YAML schema (metadata, pin roles, power domains, `version`, optional SPICE/KiCad tags).
-* [x] Draft Python validator script (`tools/validate_module.py`) with `UniqueKeySafeLoader`.
+* [x] Initialize Git repository with `.gitignore` and setup `README.md` (including Kate & Debian Emacs `yaml-language-server` integration).
+* [x] Define baseline YAML schema (metadata, pin roles, power domains, `version`, optional SPICE/KiCad tags) and pin-by-pin `templates/module_template.yaml`.
+* [x] Add JSON Schemas (`schemas/module.schema.json`, `schemas/sheet.schema.json`) for live editor autocomplete and inline validation.
+* [x] Build Python validators (`tools/validate_module.py`, `tools/validate_sheet.py`) with `UniqueKeySafeLoader`, cross-module electrical checks (voltage domains, current budgets, I2C pull-ups, unique bus params, reserved pins), and canvas bounding-box overlap warnings.
+* [x] Create initial hardware modules (`modules/rpi_40pin_host.yaml`, `modules/i2c_1wire_bridge.yaml`) and carrier sheet (`sheets/rpi_1wire_carrier.yaml`).
+* [x] Add automated regression test suite (`tests/test_validators.py`).
+* [ ] Add GitHub Actions CI workflow (`.github/workflows/validate.yml`) to run `unittest` and `--strict` validation on `templates/`, `modules/`, and `sheets/` on every push and PR.
+* [ ] Scaffold React app (`web/` with Vite) and install `@xyflow/react` + YAML parser.
 * [ ] Render YAML-driven custom nodes with draggable handles and dynamic wire routing in React Flow.
 * [ ] Build a basic context-aware sidebar editor to modify block fields in React state.
 
-### Phase 2: Validation & KiCad / Python Glue
+### Phase 2: Expanded Module Library, Validation & KiCad / Python Glue
 
+* [ ] Expand module library to complete the carrier signal chain:
+  * [ ] Add a **1-Wire sensor terminal block** (e.g., 3-pin screw terminal / RJ11 for DS18B20 probes with optional ESD/pull-up).
+  * [ ] Add a **buck/LDO voltage regulator module** to exercise chained `consumer` → `provider` power rails in `validate_sheet.py`.
+* [ ] Create Jinja2 templates and `tools/export_kicad.py` to export validated sheet YAMLs into a KiCad project (hierarchical sheets + netlist).
 * [ ] Implement **Upverter-style red/green bus-satisfaction** indicators on React Flow nodes.
-* [ ] Create Jinja2 templates to export YAML blocks and connections into a valid KiCad project (hierarchical sheets + netlist).
 * [ ] Add human-friendly unit parsing (`3.3V`, `4.7k`) in the frontend config sidebar.
 
 ### Phase 3: Polish, Graphics & Ecosystem
@@ -75,10 +82,15 @@
 
 ### Phase 4: SPICE Import/Export & Advanced Workflows
 
-* [ ] Build Python exporter to generate LTspice/ngspice-compatible netlists from YAML definitions.
+* [ ] Build Python exporter (`tools/export_spice.py`) to generate LTspice/ngspice-compatible netlists from validated sheet YAMLs (e.g., for I2C pull-up rise-time checks).
 * [ ] Build basic SPICE subcircuit/netlist importer to pull external simulation blocks into the YAML library.
 * [ ] Explore hybrid online metadata lookup (optional footprints, datasheets, or part stock info).
 
-## Immediate Next Step
+## Immediate Next Steps
 
-Build a **companion host module YAML** (e.g., Raspberry Pi / ESP32 carrier block) to test cross-module voltage matching and red/green bus validation in React Flow, then scaffold the `web/` frontend.
+With schemas, strict module/sheet validators, editor LSP integration, and the 16-test regression suite in place, pick the next priority track:
+
+1. **GitHub Actions CI (`.github/workflows/validate.yml`):** Lock in automated strict validation and unit tests on every push and PR.
+2. **Third Hardware Module:** Add a 1-Wire sensor terminal block (finishing the Pi → bridge → probe chain) or a buck/LDO regulator (exercising chained `consumer` → `provider` power rails).
+3. **First Exporter (`tools/export_kicad.py` or `tools/export_spice.py`):** Compile a validated sheet YAML into KiCad hierarchical sheets/netlist (Phase 2) or a runnable ngspice/LTspice netlist (Phase 4).
+4. **React Flow Frontend (`web/`):** Scaffold the Vite + `@xyflow/react` prototype to visualize `sheets/rpi_1wire_carrier.yaml` with live red/green bus status.
