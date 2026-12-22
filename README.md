@@ -89,6 +89,32 @@ npm install -g yaml-language-server
      }
      ```
 * **Emacs (GUI or terminal `emacs -nw`):** With `yaml-mode` (or built-in `yaml-ts-mode`) and `eglot` (built into Emacs 29+) or `lsp-mode`, ensure `yaml-language-server` is on your `PATH` and run `M-x eglot` in any module YAML buffer. Works identically over SSH with `emacs -nw`.
+* **
+* *** **Emacs (GUI and terminal `emacs -nw`, Emacs 29+):**
+  1. Install YAML mode on Debian (`eglot` is built into Emacs 29+):
+     ```bash
+     sudo apt install elpa-yaml-mode
+     ```
+  2. Add the following to `~/.emacs.d/init.el` so Debian's `elpa-yaml-mode` loads automatically and Eglot attaches `yaml-language-server` whenever you open a `.yaml`/`.yml` file:
+     ```elisp
+     ;; SchemaBlock: load Debian elpa-yaml-mode and auto-start Eglot
+     (setq inhibit-startup-screen t)
+
+     (dolist (dir (append (file-expand-wildcards "/usr/share/emacs/site-lisp/elpa-src/yaml-mode-*")
+                          (file-expand-wildcards "/usr/share/emacs/site-lisp/elpa/yaml-mode-*")))
+       (when (file-directory-p dir)
+         (add-to-list 'load-path dir)))
+
+     (require 'yaml-mode)
+     (add-to-list 'auto-mode-alist '("\\.ya?ml\\'" . yaml-mode))
+
+     (with-eval-after-load 'eglot
+       (add-to-list 'eglot-server-programs
+                    '((yaml-mode yaml-ts-mode) . ("yaml-language-server" "--stdio"))))
+     (add-hook 'yaml-mode-hook #'eglot-ensure)
+     (setq confirm-kill-processes nil)
+     ```
+  3. Open any module file with `emacs modules/rpi_40pin_host.yaml &` (or `emacs -nw modules/rpi_40pin_host.yaml` over SSH/terminal). In GUI mode, hover over keys/errors for schema tooltips; in terminal mode, use `C-h .` for docs, `M-x flymake-show-buffer-diagnostics` for the error list, and `Esc` then `Tab` for completion.
 * **VS Code / VSCodium:** Install the Red Hat **YAML** extension; it honors the line-1 modeline automatically (or maps `modules/*.yaml` via `.vscode/settings.json`).
 * **nano / Plain Terminal Workflow:** `nano` does not support LSP or JSON Schema. Edit normally and run the CLI validator after saving:
   ```bash
