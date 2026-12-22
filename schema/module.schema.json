@@ -1,0 +1,384 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://schemablock.ca/schemas/module.schema.json",
+  "title": "SchemaBlock Hardware Module",
+  "description": "Schema for schemablock YAML hardware module definitions (schema_version 1.0).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "module",
+    "power_domains",
+    "interfaces",
+    "visual",
+    "exports"
+  ],
+  "definitions": {
+    "snakeCaseId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Lowercase snake_case identifier starting with a letter."
+    },
+    "signalRef": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+      "description": "Fully qualified signal reference in 'interface_id.signal_name' form."
+    },
+    "unitOrRange": {
+      "type": "string",
+      "pattern": "^\\s*[+-]?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\s*[pnumµkKMG]?\\s*(?:V|A|Hz|F|H|ohms?|Ω|W|mm|mil)?(?:\\s*(?:\\.\\.|-)\\s*[+-]?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?\\s*[pnumµkKMG]?\\s*(?:V|A|Hz|F|H|ohms?|Ω|W|mm|mil)?)?\\s*$",
+      "description": "SI unit value or range (e.g., '3.3V', '2.9V-5.5V', '4.7kΩ', '400kHz', '20mA')."
+    },
+    "kicadLibItem": {
+      "type": "string",
+      "pattern": "^[^:]+:[^:]+$",
+      "description": "KiCad reference in 'Library:Name' format."
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+(?:\\.\\d+)?$",
+      "description": "Quoted schema version string (e.g., '1.0')."
+    },
+    "module": {
+      "type": "object",
+      "description": "Module identity and metadata.",
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "$ref": "#/definitions/snakeCaseId" },
+        "name": { "type": "string", "minLength": 1 },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?$",
+          "description": "Semantic version (e.g., '0.1.0')."
+        },
+        "category": { "type": "string", "minLength": 1 },
+        "role": { "type": "string" },
+        "logic_family": { "type": "string" },
+        "five_volt_tolerant": { "type": "boolean" },
+        "description": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "license": { "type": "string" },
+        "reference_part": { "type": "string" },
+        "upstream": {
+          "type": ["object", "null"],
+          "properties": {
+            "repo": { "type": ["string", "null"] },
+            "forked_from": { "type": ["string", "null"] },
+            "base_version": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "power_domains": {
+      "type": "object",
+      "description": "Electrical power rails and ground references for this module.",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["voltage", "direction"],
+        "properties": {
+          "voltage": { "$ref": "#/definitions/unitOrRange" },
+          "nominal": { "$ref": "#/definitions/unitOrRange" },
+          "max_current": { "$ref": "#/definitions/unitOrRange" },
+          "direction": {
+            "type": "string",
+            "enum": ["consumer", "provider", "passthrough", "bidirectional", "ground"]
+          },
+          "tolerance": { "type": "string" },
+          "max_current_param": { "$ref": "#/definitions/snakeCaseId" },
+          "reference": { "$ref": "#/definitions/snakeCaseId" },
+          "header_pins": {
+            "type": "array",
+            "items": { "type": ["integer", "string"] }
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "interfaces": {
+      "type": "object",
+      "description": "Logical electrical interfaces exposed by this module.",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["protocol", "direction", "required", "power_domain", "signals"],
+        "properties": {
+          "protocol": { "type": "string", "minLength": 1 },
+          "direction": {
+            "type": "string",
+            "enum": ["input", "output", "bidirectional", "power", "ground"]
+          },
+          "required": {
+            "type": "boolean",
+            "description": "Whether signals on this interface must be mapped in physical variants."
+          },
+          "power_domain": {
+            "$ref": "#/definitions/snakeCaseId",
+            "description": "Must match a key in power_domains, or be 'external' or 'none'."
+          },
+          "bus_speed": { "$ref": "#/definitions/unitOrRange" },
+          "clock_param": { "$ref": "#/definitions/snakeCaseId" },
+          "electrical_level_v": { "type": "number" },
+          "five_volt_tolerant": { "type": "boolean" },
+          "reserved": { "type": "boolean" },
+          "reserved_reason": { "type": "string" },
+          "internal_pullup": {
+            "type": "object",
+            "properties": {
+              "present": { "type": "boolean" },
+              "rail": { "$ref": "#/definitions/snakeCaseId" },
+              "resistance_param": { "$ref": "#/definitions/snakeCaseId" }
+            }
+          },
+          "connection_rules": {
+            "type": "object",
+            "properties": {
+              "allow_multiple": { "type": "boolean" },
+              "shared_bus": { "type": "boolean" },
+              "requires_pullups": { "type": "boolean" },
+              "requires_matching_domain": { "type": "boolean" }
+            }
+          },
+          "notes": { "type": "string" },
+          "signals": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "role": { "type": "string", "minLength": 1 },
+                "header_pin": { "type": ["integer", "string"] },
+                "header_pins": {
+                  "type": "array",
+                  "items": { "type": ["integer", "string"] }
+                },
+                "mcu_name": { "type": "string" },
+                "alt": { "type": "string" },
+                "electrical_type": { "type": "string" },
+                "note": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "User-configurable module parameters.",
+      "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type", "default"],
+        "properties": {
+          "label": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["enum", "string", "number", "unit", "boolean"]
+          },
+          "default": {},
+          "options": {
+            "type": "array",
+            "minItems": 1
+          },
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "unit": {
+            "type": "string",
+            "description": "Default engineering unit when type is 'number' (compatible unit-string overrides allowed at sheet level)."
+          },
+          "unit_kind": { "type": "string" },
+          "description": { "type": "string" },
+          "affects": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "depends_on": {
+            "type": "object",
+            "propertyNames": { "$ref": "#/definitions/snakeCaseId" }
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "enum" } } },
+            "then": { "required": ["options"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "boolean" } } },
+            "then": { "properties": { "default": { "type": "boolean" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "number" } } },
+            "then": { "properties": { "default": { "type": "number" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "unit" } } },
+            "then": { "properties": { "default": { "$ref": "#/definitions/unitOrRange" } } }
+          },
+          {
+            "if": { "properties": { "type": { "const": "string" } } },
+            "then": { "properties": { "default": { "type": "string" } } }
+          }
+        ]
+      }
+    },
+    "physical_variants": {
+      "type": "object",
+      "description": "Physical footprint/connector implementations and pin mappings.",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["pin_map"],
+        "properties": {
+          "description": { "type": "string" },
+          "connector_gender": { "type": "string" },
+          "mounting": { "type": "string" },
+          "pitch_mm": { "type": "number", "exclusiveMinimum": 0 },
+          "kicad_footprint": { "$ref": "#/definitions/kicadLibItem" },
+          "dimensions_mm": {
+            "type": "object",
+            "required": ["width", "height"],
+            "properties": {
+              "width": { "type": "number", "exclusiveMinimum": 0 },
+              "height": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          },
+          "pin_map": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": { "$ref": "#/definitions/signalRef" }
+          }
+        }
+      }
+    },
+    "visual": {
+      "type": "object",
+      "description": "Non-electrical React Flow / UI canvas metadata (ignored by CAD/SPICE exporters).",
+      "required": ["size", "pin_anchors"],
+      "properties": {
+        "display_name": { "type": "string" },
+        "node_type": { "type": "string" },
+        "size": {
+          "type": "object",
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "number", "exclusiveMinimum": 0 },
+            "height": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "color": { "type": "string" },
+        "svg_icon": { "type": "string" },
+        "pin_anchors": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/definitions/snakeCaseId" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["side", "offset"],
+            "properties": {
+              "side": { "type": "string", "enum": ["top", "bottom", "left", "right"] },
+              "offset": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "type", "content"],
+            "properties": {
+              "id": { "$ref": "#/definitions/snakeCaseId" },
+              "type": { "type": "string" },
+              "label": { "type": "string" },
+              "content": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "exports": {
+      "type": "object",
+      "description": "CAD and simulation export targets.",
+      "required": ["kicad"],
+      "properties": {
+        "kicad": {
+          "type": "object",
+          "required": ["lib_source"],
+          "properties": {
+            "lib_source": { "type": "string", "enum": ["local", "standard", "hybrid"] },
+            "symbol": { "$ref": "#/definitions/kicadLibItem" },
+            "jinja_template": { "type": "string" },
+            "hierarchical_sheet": { "type": "string" },
+            "default_variant": { "$ref": "#/definitions/snakeCaseId" },
+            "footprint_from_variant": { "type": "boolean" },
+            "dnp": { "type": "boolean" },
+            "properties": { "type": "object" }
+          }
+        },
+        "spice": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "subckt_name": { "type": "string", "minLength": 1 },
+            "model_file": { "type": "string" },
+            "model_template": { "type": "string" },
+            "pin_order": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/definitions/signalRef" }
+            },
+            "default_params": { "type": "object" },
+            "rail_sources": { "type": "object" },
+            "i2c_pullup_netlist": { "type": "object" },
+            "notes": { "type": "string" }
+          },
+          "if": {
+            "required": ["enabled"],
+            "properties": { "enabled": { "const": true } }
+          },
+          "then": {
+            "required": ["subckt_name", "pin_order"]
+          }
+        }
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "description": "Cross-module electrical design rules checked at sheet validation time.",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "severity", "message"],
+        "properties": {
+          "id": { "$ref": "#/definitions/snakeCaseId" },
+          "type": { "type": "string", "minLength": 1 },
+          "interface": { "$ref": "#/definitions/snakeCaseId" },
+          "param": { "$ref": "#/definitions/snakeCaseId" },
+          "override_param": { "$ref": "#/definitions/snakeCaseId" },
+          "min_resistance": { "$ref": "#/definitions/unitOrRange" },
+          "severity": { "type": "string", "enum": ["error", "warning", "info"] },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "changelog": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["version", "date", "note"],
+        "properties": {
+          "version": { "type": "string" },
+          "date": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}
