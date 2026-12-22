@@ -34,3 +34,8 @@ fp-info-cache
 *.kicad_sch-bak
 *.kicad_pcb-bak
 _autosave-*
+**/devel/
+*_old.py
+*_old.yaml
+* (copy)*
+__pycache__/
