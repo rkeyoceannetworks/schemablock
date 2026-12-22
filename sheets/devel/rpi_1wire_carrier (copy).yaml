@@ -1,0 +1,66 @@
+# sheets/rpi_1wire_carrier.yaml
+# Example sheet wiring a Raspberry Pi 40-pin host header to an I2C-to-1-Wire bridge.
+
+schema_version: "1.0"
+
+sheet:
+  id: rpi_1wire_carrier
+  name: "Raspberry Pi 1-Wire Carrier"
+  version: "0.1.0"
+  description: >
+    Minimal carrier sheet connecting the Raspberry Pi J8 header's 3.3V rail,
+    ground, and I2C1 bus to a DS2482-style I2C-to-1-Wire bridge.
+
+instances:
+  host:
+    module: rpi_40pin_host
+    variant: rpi_hat_female_2x20
+    parameters:
+      rail_3v3_max_current_ma: 500        # Bare number -> inherits module unit (mA)
+      rail_5v_max_current_ma: "1.5A"      # Compatible SI string -> overrides scale to 1500 mA
+      i2c1_clock_khz: "100kHz"            # Compatible SI string -> resolves to 100 kHz option
+      allow_hat_id_pins: false
+    canvas_pos:
+      x: 80
+      y: 80
+
+  bridge_1:
+    module: i2c_1wire_bridge
+    variant: soldered_onboard
+    parameters:
+      i2c_address: "0x18"
+      i2c_pullup_enabled: true
+      i2c_pullup_resistance: "4.7kΩ"      # Parallel with host 1.8kΩ -> ~1302Ω (>= 1kΩ floor)
+    canvas_pos:
+      x: 460
+      y: 120
+
+  bridge_2:
+    module: i2c_1wire_bridge
+    variant: soldered_onboard
+    parameters:
+      i2c_address: "0x19"
+      i2c_pullup_enabled: true
+      i2c_pullup_resistance: "4.7kΩ"      # Parallel with host 1.8kΩ -> ~1302Ω (>= 1kΩ floor)
+    canvas_pos:
+      x: 860
+      y: 120
+
+nets:
+  rail_3v3:
+    endpoints:
+      - host.pwr_3v3
+      - bridge_1.vdd
+      - bridge_2.vdd
+
+  gnd:
+    endpoints:
+      - host.gnd
+      - bridge_1.gnd
+      - bridge_2.gnd
+
+  i2c1_bus:
+    endpoints:
+      - host.i2c1
+      - bridge_1.i2c_host
+      - bridge_2.i2c_host

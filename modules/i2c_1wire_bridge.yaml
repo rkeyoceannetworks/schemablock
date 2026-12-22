@@ -3,12 +3,16 @@
 # Illustrative DS2482-100-style template — verify exact pinout and ratings
 # against your chosen component datasheet before PCB layout or fabrication.
 
+# yaml-language-server: $schema=../schemas/module.schema.json
+# Illustrative DS2482-100-style template — verify exact pinout and ratings
+# against your chosen component datasheet before PCB layout or fabrication.
+
 schema_version: "1.0"
 
 module:
   id: i2c_1wire_bridge
   name: "I2C to 1-Wire Bridge"
-  version: "0.1.0"
+  version: "0.2.0"
   category: interface_bridge
   description: "Translates an I2C host bus to a single-channel 1-Wire sensor bus."
   tags:
@@ -36,7 +40,7 @@ power_domains:
     notes: "Common circuit reference."
 
 interfaces:
-  pwr_in:
+  vdd:
     protocol: power_rail
     direction: power
     required: true
@@ -47,6 +51,16 @@ interfaces:
     signals:
       vdd:
         role: supply_in
+
+  gnd:
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
       gnd:
         role: ground_ref
 
@@ -149,9 +163,9 @@ physical_variants:
       width: 4.9
       height: 6.0
     pin_map:
-      1: pwr_in.vdd
+      1: vdd.vdd
       2: onewire_bus.dq
-      3: pwr_in.gnd
+      3: gnd.gnd
       4: i2c_host.scl
       5: i2c_host.sda
       6: strong_pullup_ctrl.pctln
@@ -165,8 +179,8 @@ physical_variants:
       width: 12.7
       height: 2.54
     pin_map:
-      1: pwr_in.vdd
-      2: pwr_in.gnd
+      1: vdd.vdd
+      2: gnd.gnd
       3: i2c_host.sda
       4: i2c_host.scl
       5: onewire_bus.dq
@@ -180,10 +194,14 @@ visual:
   color: "#2b6cb0"
   svg_icon: "icons/i2c_1wire_bridge.svg"
   pin_anchors:
-    pwr_in:
+    vdd:
       side: top
       offset: 0.5
-      label: "PWR"
+      label: "VDD"
+    gnd:
+      side: bottom
+      offset: 0.35
+      label: "GND"
     i2c_host:
       side: left
       offset: 0.5
@@ -198,7 +216,7 @@ visual:
       label: "PCTLZ"
     addr_select:
       side: bottom
-      offset: 0.5
+      offset: 0.7
       label: "ADDR"
   annotations:
     - id: pullup_formula
@@ -224,8 +242,8 @@ exports:
     subckt_name: "I2C_1WIRE_BRIDGE"
     model_file: "spice/i2c_1wire_bridge.lib"
     pin_order:
-      - pwr_in.vdd
-      - pwr_in.gnd
+      - vdd.vdd
+      - gnd.gnd
       - i2c_host.scl
       - i2c_host.sda
       - onewire_bus.dq
@@ -250,6 +268,9 @@ constraints:
     message: "Connected I2C host logic voltage must fall inside 2.9V-5.5V."
 
 changelog:
+  - version: "0.2.0"
+    date: "2026-12-22"
+    note: "Split bundled pwr_in into pin-by-pin vdd and gnd interfaces."
   - version: "0.1.0"
     date: "2026-12-22"
     note: "Initial illustrative module schema definition."
