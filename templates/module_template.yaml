@@ -2,6 +2,7 @@
 #
 # templates/module_template.yaml
 # Canonical reference template for schemablock schema_version "1.0".
+# Must pass: python3 tools/validate_module.py --strict templates/module_template.yaml
 #
 # Editor & Schema Usage:
 #   - Line 1 activates live autocomplete, hover docs, and inline validation in
@@ -12,9 +13,6 @@
 #   - Using nano or checking from the terminal? Run the full Python validator
 #     (which also checks duplicate keys, cross-references, and unit ranges):
 #       python3 tools/validate_module.py --strict modules/<your_module>.yaml
-#
-# Global rules enforced by tools/validate_module.py:
-# Must pass: python3 tools/validate_module.py --strict templates/module_template.yaml
 #
 # Global rules enforced by tools/validate_module.py:
 #   - Duplicate mapping keys are rejected (UniqueKeySafeLoader).
@@ -52,15 +50,28 @@ power_domains:                         # Non-empty mapping
     voltage: "0V"
     direction: ground
 
-interfaces:                            # Non-empty mapping
-  pwr_in:
+interfaces:                            # Non-empty mapping (pin-by-pin power rails)
+  vdd:
     protocol: power_rail               # Non-empty string
     direction: power                   # input | output | bidirectional | power | ground
     required: true                     # Boolean (true/false)
     power_domain: vdd                  # Must exist in power_domains, or "external" / "none"
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
     signals:                           # Non-empty mapping; names must be snake_case
       vdd:
         role: supply_in                # Recommended (warns if omitted)
+
+  gnd:
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
       gnd:
         role: ground_ref
 
@@ -111,8 +122,8 @@ physical_variants:                     # Optional (warns if omitted)
       width: 10.0
       height: 10.0
     pin_map:                           # pin -> "interface_id.signal_name"
-      1: pwr_in.vdd
-      2: pwr_in.gnd
+      1: vdd.vdd
+      2: gnd.gnd
       3: bus_if.scl
       4: bus_if.sda
 
@@ -124,10 +135,14 @@ visual:
   color: "#4a5568"
   svg_icon: "icons/example_module.svg"
   pin_anchors:                         # Every interface id should have an anchor (warns if missing)
-    pwr_in:
+    vdd:
       side: top                        # top | bottom | left | right
       offset: 0.5                      # Number in [0.0, 1.0]
-      label: "PWR"
+      label: "VDD"
+    gnd:
+      side: bottom
+      offset: 0.5
+      label: "GND"
     bus_if:
       side: left
       offset: 0.5
@@ -148,8 +163,8 @@ exports:
     subckt_name: "EXAMPLE_MODULE"
     model_file: "spice/example_module.lib"
     pin_order:                         # Every entry must match "interface_id.signal_name"
-      - pwr_in.vdd
-      - pwr_in.gnd
+      - vdd.vdd
+      - gnd.gnd
       - bus_if.scl
       - bus_if.sda
 
