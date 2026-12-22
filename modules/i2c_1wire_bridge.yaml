@@ -1,0 +1,253 @@
+# Illustrative DS2482-100-style template — verify exact pinout and ratings
+# against your chosen component datasheet before PCB layout or fabrication.
+
+schema_version: "1.0"
+
+module:
+  id: i2c_1wire_bridge
+  name: "I2C to 1-Wire Bridge"
+  version: "0.1.0"
+  category: interface_bridge
+  description: "Translates an I2C host bus to a single-channel 1-Wire sensor bus."
+  tags:
+    - i2c
+    - 1-wire
+    - bridge
+    - sensors
+  reference_part: "DS2482-100 (illustrative)"
+  upstream:
+    repo: null
+    forked_from: null
+    base_version: null
+
+power_domains:
+  vdd:
+    voltage: "2.9V-5.5V"
+    nominal: "3.3V"
+    direction: consumer
+    max_current: "20mA"
+    tolerance: "5%"
+    notes: "Logic and 1-Wire pull-up rail."
+  gnd:
+    voltage: "0V"
+    direction: ground
+    notes: "Common circuit reference."
+
+interfaces:
+  pwr_in:
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: vdd
+    connection_rules:
+      allow_multiple: true
+      requires_matching_domain: true
+    signals:
+      vdd:
+        role: supply_in
+      gnd:
+        role: ground_ref
+
+  i2c_host:
+    protocol: i2c
+    direction: bidirectional
+    required: true
+    power_domain: vdd
+    bus_speed: "400kHz"
+    connection_rules:
+      allow_multiple: true
+      shared_bus: true
+      requires_pullups: true
+    signals:
+      scl:
+        role: clock
+      sda:
+        role: data
+
+  onewire_bus:
+    protocol: onewire
+    direction: bidirectional
+    required: true
+    power_domain: vdd
+    connection_rules:
+      allow_multiple: true
+      shared_bus: true
+      requires_pullups: true
+    signals:
+      dq:
+        role: data_io
+
+  strong_pullup_ctrl:
+    protocol: gpio
+    direction: output
+    required: false
+    power_domain: vdd
+    connection_rules:
+      allow_multiple: false
+    signals:
+      pctln:
+        role: active_low_pullup_enable
+
+  addr_select:
+    protocol: strap
+    direction: input
+    required: false
+    power_domain: vdd
+    notes: "Normally tied via parameters.i2c_address straps rather than routed to host."
+    signals:
+      ad0:
+        role: address_bit_0
+      ad1:
+        role: address_bit_1
+
+parameters:
+  i2c_address:
+    label: "I2C Slave Address"
+    type: enum
+    options: ["0x18", "0x19", "0x1A", "0x1B"]
+    default: "0x18"
+    description: "7-bit bus address configured by AD1/AD0 pin straps."
+    affects:
+      - addr_select
+      - exports.kicad.properties
+
+  i2c_pullup_enabled:
+    label: "Enable On-Block I2C Pull-Ups"
+    type: boolean
+    default: true
+    description: "Include pull-up resistors on SDA/SCL in generated schematic."
+
+  i2c_pullup_resistance:
+    label: "I2C Pull-Up Resistance"
+    type: unit
+    default: "4.7kΩ"
+    unit_kind: resistance
+    description: "Accepts human-friendly SI units (e.g., 2.2k, 4.7kΩ, 10kohm)."
+    depends_on:
+      i2c_pullup_enabled: true
+
+  active_pullup_mode:
+    label: "Use External Strong Pull-Up MOSFET"
+    type: boolean
+    default: false
+    description: "Routes strong_pullup_ctrl.pctln for parasite-powered sensors."
+
+  physical_variant:
+    label: "Physical Form Factor"
+    type: enum
+    options: ["soldered_onboard", "breakout_header_1x5"]
+    default: "soldered_onboard"
+    description: "Selects IC footprint on host board or pluggable header."
+
+physical_variants:
+  soldered_onboard:
+    description: "Direct SOIC-8 IC placement on the carrier PCB."
+    kicad_footprint: "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+    dimensions_mm:
+      width: 4.9
+      height: 6.0
+    pin_map:
+      1: pwr_in.vdd
+      2: onewire_bus.dq
+      3: pwr_in.gnd
+      4: i2c_host.scl
+      5: i2c_host.sda
+      6: strong_pullup_ctrl.pctln
+      7: addr_select.ad1
+      8: addr_select.ad0
+
+  breakout_header_1x5:
+    description: "5-pin 2.54 mm pluggable breakout module with onboard address jumpers."
+    kicad_footprint: "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+    dimensions_mm:
+      width: 12.7
+      height: 2.54
+    pin_map:
+      1: pwr_in.vdd
+      2: pwr_in.gnd
+      3: i2c_host.sda
+      4: i2c_host.scl
+      5: onewire_bus.dq
+
+# Non-electrical UI metadata only — ignored by KiCad and SPICE exporters.
+visual:
+  display_name: "I2C → 1-Wire"
+  size:
+    width: 180
+    height: 110
+  color: "#2b6cb0"
+  svg_icon: "icons/i2c_1wire_bridge.svg"
+  pin_anchors:
+    pwr_in:
+      side: top
+      offset: 0.5
+      label: "PWR"
+    i2c_host:
+      side: left
+      offset: 0.5
+      label: "I2C"
+    onewire_bus:
+      side: right
+      offset: 0.4
+      label: "1-Wire"
+    strong_pullup_ctrl:
+      side: right
+      offset: 0.75
+      label: "PCTLZ"
+    addr_select:
+      side: bottom
+      offset: 0.5
+      label: "ADDR"
+  annotations:
+    - id: pullup_formula
+      type: latex
+      label: "I2C Pull-Up Lower Bound"
+      # Single quotes keep LaTeX backslashes literal in YAML
+      content: 'R_{\text{pullup,min}} = \frac{V_{DD} - V_{OL}}{I_{OL}}'
+
+exports:
+  kicad:
+    lib_source: local
+    symbol: "Custom_Bridges:I2C_1Wire_Bridge"
+    jinja_template: "templates/kicad_symbol.j2"
+    hierarchical_sheet: "sheets/i2c_1wire_bridge.kicad_sch"
+    default_variant: "soldered_onboard"
+    properties:
+      Reference_Prefix: "U"
+      Value: "DS2482-100"
+      Datasheet: ""
+
+  spice:
+    enabled: true
+    subckt_name: "I2C_1WIRE_BRIDGE"
+    model_file: "spice/i2c_1wire_bridge.lib"
+    pin_order:
+      - pwr_in.vdd
+      - pwr_in.gnd
+      - i2c_host.scl
+      - i2c_host.sda
+      - onewire_bus.dq
+      - strong_pullup_ctrl.pctln
+    default_params:
+      RPULL_I2C: "4.7k"
+      RPULL_DQ: "4.7k"
+      VDD_NOM: "3.3V"
+    notes: "Behavioral subcircuit recommended for LTspice/ngspice RC pull-up checks."
+
+constraints:
+  - id: unique_i2c_addr_on_bus
+    type: unique_param_on_shared_bus
+    interface: i2c_host
+    param: i2c_address
+    severity: error
+    message: "Two devices on the same I2C bus cannot share an address."
+  - id: matching_i2c_voltage
+    type: voltage_domain_match
+    interface: i2c_host
+    severity: error
+    message: "Connected I2C host logic voltage must fall inside 2.9V-5.5V."
+
+changelog:
+  - version: "0.1.0"
+    date: "2026-12-22"
+    note: "Initial illustrative module schema definition."
