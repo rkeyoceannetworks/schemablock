@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,50 @@ if str(TOOLS_DIR) not in sys.path:
 
 import validate_module  # noqa: E402
 import validate_sheet  # noqa: E402
+
+
+def resolve_templates_dir() -> Path:
+    """Prefer library/templates/, falling back to legacy top-level templates/."""
+    library_templates = REPO_ROOT / "library" / "templates"
+    if library_templates.is_dir():
+        return library_templates
+    return REPO_ROOT / "templates"
+
+
+def discover_repo_sheets() -> list[Path]:
+    """Collect tracked reference sheets under demos/*/sheets/ (ignoring WIP user projects/).
+
+    Falls back to projects/*/sheets/ or legacy sheets/ only when demos/ is not present yet.
+    """
+    demos_dir = REPO_ROOT / "demos"
+    if demos_dir.is_dir():
+        demo_sheets: list[Path] = []
+        for ext in ("*.yaml", "*.yml"):
+            demo_sheets.extend(sorted(demos_dir.glob(f"*/sheets/{ext}")))
+        if demo_sheets:
+            return demo_sheets
+
+    sheets: list[Path] = []
+    projects_dir = REPO_ROOT / "projects"
+    if projects_dir.is_dir():
+        for ext in ("*.yaml", "*.yml"):
+            sheets.extend(sorted(projects_dir.glob(f"*/sheets/{ext}")))
+    if not sheets:
+        legacy_sheets = REPO_ROOT / "sheets"
+        if legacy_sheets.is_dir():
+            for ext in ("*.yaml", "*.yml"):
+                sheets.extend(sorted(legacy_sheets.glob(ext)))
+    return sheets
+
+
+def discover_local_module_files() -> list[Path]:
+    """Collect tracked demo-local module YAMLs under demos/*/local_modules/."""
+    files: list[Path] = []
+    demos_dir = REPO_ROOT / "demos"
+    if demos_dir.is_dir():
+        for ext in ("*.yaml", "*.yml"):
+            files.extend(sorted(demos_dir.glob(f"*/local_modules/{ext}")))
+    return files
 
 
 def make_clean_sheet() -> dict[str, Any]:
@@ -62,6 +107,8 @@ def make_clean_sheet() -> dict[str, Any]:
 
 
 class TestRepoBaseline(unittest.TestCase):
+    """Validate tracked JSON schemas, library modules, templates, and project sheets."""
+
     def test_json_schemas_parse_cleanly(self) -> None:
         for schema_name in ("module.schema.json", "sheet.schema.json"):
             path = REPO_ROOT / "schemas" / schema_name
@@ -72,8 +119,12 @@ class TestRepoBaseline(unittest.TestCase):
             self.assertIn("properties", parsed)
 
     def test_repo_modules_and_template_pass_strict(self) -> None:
-        targets = [REPO_ROOT / "templates" / "module_template.yaml"] + sorted(
-            (REPO_ROOT / "modules").glob("*.yaml")
+        templates_dir = resolve_templates_dir()
+        modules_dir = validate_sheet.resolve_default_modules_dir()
+        targets = (
+            [templates_dir / "module_template.yaml"]
+            + sorted(modules_dir.glob("*.yaml"))
+            + discover_local_module_files()
         )
         self.assertGreaterEqual(len(targets), 3)
         for path in targets:
@@ -82,19 +133,29 @@ class TestRepoBaseline(unittest.TestCase):
             self.assertEqual(res["warnings"], [], f"{path} warnings: {res['warnings']}")
 
     def test_repo_sheets_pass_strict(self) -> None:
-        modules, module_paths = validate_sheet.load_module_library(REPO_ROOT / "modules")
-        sheet_files = sorted((REPO_ROOT / "sheets").glob("*.yaml"))
+        base_modules, base_paths = validate_sheet.load_module_library(
+            validate_sheet.resolve_default_modules_dir()
+        )
+        sheet_files = discover_repo_sheets()
         self.assertGreaterEqual(len(sheet_files), 1)
         for path in sheet_files:
+            local_dir = validate_sheet.find_project_local_modules_dir(path)
+            modules, module_paths = validate_sheet.merge_module_libraries(
+                base_modules, base_paths, local_dir
+            )
             res = validate_sheet.validate_sheet_file(path, modules, module_paths)
             self.assertTrue(res["valid"], f"{path} errors: {res['errors']}")
             self.assertEqual(res["warnings"], [], f"{path} warnings: {res['warnings']}")
 
 
 class TestModuleValidator(unittest.TestCase):
+    """Unit tests for single-module schema, YAML key uniqueness, and isolation checks."""
+
     @classmethod
     def setUpClass(cls) -> None:
-        cls.modules, _ = validate_sheet.load_module_library(REPO_ROOT / "modules")
+        cls.modules, _ = validate_sheet.load_module_library(
+            validate_sheet.resolve_default_modules_dir()
+        )
 
     def test_duplicate_yaml_keys_rejected(self) -> None:
         bad_yaml = "schema_version: '1.0'\nschema_version: '1.0'\n"
@@ -123,10 +184,12 @@ class TestModuleValidator(unittest.TestCase):
 
 
 class TestSheetValidator(unittest.TestCase):
+    """Cross-module ERC, power budget, I2C pull-up, layout, and local-override tests."""
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.modules, cls.module_paths = validate_sheet.load_module_library(
-            REPO_ROOT / "modules"
+            validate_sheet.resolve_default_modules_dir()
         )
 
     def run_sheet(self, sheet_data: dict[str, Any]) -> validate_sheet.SheetValidator:
@@ -265,6 +328,52 @@ class TestSheetValidator(unittest.TestCase):
         sv_clear = self.run_sheet(sheet)
         self.assertEqual(sv_clear.errors, [])
         self.assertEqual(sv_clear.warnings, [])
+
+    def test_project_local_modules_override_shared_library(self) -> None:
+        """Verify projects/<name>/local_modules/ is auto-discovered and overrides library/modules/."""
+        sheet = make_clean_sheet()
+        sheet["instances"]["bridge_1"]["parameters"]["i2c_address"] = "0x1C"
+
+        # 1. Fails against the shared library alone (0x1C is not in default options)
+        sv_shared = self.run_sheet(sheet)
+        self.assertTrue(
+            any("not in allowed options" in e.message for e in sv_shared.errors),
+            sv_shared.errors,
+        )
+
+        # 2. Succeeds when a project-local override adds 0x1C under projects/<name>/local_modules/
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "library" / "modules").mkdir(parents=True)
+            proj_sheets = root / "projects" / "custom_carrier" / "sheets"
+            proj_local = root / "projects" / "custom_carrier" / "local_modules"
+            proj_sheets.mkdir(parents=True)
+            proj_local.mkdir(parents=True)
+
+            local_bridge = copy.deepcopy(self.modules["i2c_1wire_bridge"])
+            local_bridge["parameters"]["i2c_address"]["options"] = [
+                *local_bridge["parameters"]["i2c_address"]["options"],
+                "0x1C",
+            ]
+            local_mod_path = proj_local / "i2c_1wire_bridge.yaml"
+            local_mod_path.write_text(
+                yaml.safe_dump(local_bridge, sort_keys=False), encoding="utf-8"
+            )
+
+            sheet_path = proj_sheets / "carrier.yaml"
+            sheet_path.write_text(yaml.safe_dump(sheet, sort_keys=False), encoding="utf-8")
+
+            discovered = validate_sheet.find_project_local_modules_dir(sheet_path)
+            self.assertEqual(discovered, proj_local.resolve())
+
+            merged_modules, merged_paths = validate_sheet.merge_module_libraries(
+                self.modules, self.module_paths, discovered
+            )
+            self.assertEqual(merged_paths["i2c_1wire_bridge"], local_mod_path.resolve())
+
+            res = validate_sheet.validate_sheet_file(sheet_path, merged_modules, merged_paths)
+            self.assertTrue(res["valid"], f"Expected local override to pass, errors: {res['errors']}")
+            self.assertEqual(res["warnings"], [])
 
 
 if __name__ == "__main__":

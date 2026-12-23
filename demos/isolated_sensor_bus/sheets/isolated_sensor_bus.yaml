@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=../../../schemas/sheet.schema.json
+schema_version: '1.0'
+sheet:
+  id: isolated_sensor_bus
+  name: Isolated Sensor Bus
+  version: 0.1.0
+instances:
+  n_host:
+    module: rpi_40pin_host
+    canvas_pos:
+      x: 40
+      y: 170
+  n_dcdc:
+    module: iso_dcdc_5v_3v3
+    canvas_pos:
+      x: 390
+      y: 40
+  n_isomux:
+    module: iso_i2c_mux
+    canvas_pos:
+      x: 390
+      y: 270
+    parameters:
+      i2c_address: '0x70'
+  n_bme:
+    module: bme280_sensor
+    canvas_pos:
+      x: 810
+      y: 210
+    parameters:
+      i2c_address: '0x76'
+nets:
+  net_pwr_5v:
+    endpoints:
+    - n_host.pwr_5v
+    - n_dcdc.vin_5v
+  net_gnd:
+    endpoints:
+    - n_host.gnd
+    - n_dcdc.gnd_pri
+    - n_isomux.gnd1_pri
+  net_pwr_3v3:
+    endpoints:
+    - n_host.pwr_3v3
+    - n_isomux.vcc1_pri
+  net_i2c1:
+    endpoints:
+    - n_host.i2c1
+    - n_isomux.i2c_pri
+  net_p_3v3_iso:
+    endpoints:
+    - n_dcdc.p_3v3_iso
+    - n_isomux.vcc2_iso
+    - n_bme.vdd
+  net_gnd_iso:
+    endpoints:
+    - n_dcdc.gnd_iso
+    - n_isomux.gnd2_iso
+    - n_bme.gnd
+  net_i2c_iso_ch0:
+    endpoints:
+    - n_isomux.i2c_iso_ch0
+    - n_bme.i2c

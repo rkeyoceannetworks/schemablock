@@ -1,0 +1,119 @@
+{
+  "format": "schemablock-project",
+  "schema_version": "0.6",
+  "readOnly": true,
+  "projectName": "Isolated Sensor Bus (Valid)",
+  "activeSheetId": "isolated_sensor_bus",
+  "sheets": [
+    {
+      "id": "isolated_sensor_bus",
+      "name": "Isolated Sensor Bus",
+      "nodes": [
+        {
+          "id": "n_host",
+          "moduleId": "rpi_40pin_host",
+          "x": 40,
+          "y": 170,
+          "variant": "rpi3b_plus",
+          "groundDomain": "GND_SYS"
+        },
+        {
+          "id": "n_dcdc",
+          "moduleId": "iso_dcdc_5v_3v3",
+          "x": 390,
+          "y": 40,
+          "groundDomain": "GND_SYS"
+        },
+        {
+          "id": "n_isomux",
+          "moduleId": "iso_i2c_mux",
+          "x": 390,
+          "y": 270,
+          "i2cAddr": "0x70",
+          "groundDomain": "GND_SYS"
+        },
+        {
+          "id": "n_bme",
+          "moduleId": "bme280_sensor",
+          "x": 810,
+          "y": 210,
+          "i2cAddr": "0x76",
+          "groundDomain": "GND_ISO"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "fromNode": "n_host",
+          "fromPort": "pwr_5v",
+          "toNode": "n_dcdc",
+          "toPort": "vin_5v"
+        },
+        {
+          "id": "e2",
+          "fromNode": "n_host",
+          "fromPort": "gnd",
+          "toNode": "n_dcdc",
+          "toPort": "gnd_pri"
+        },
+        {
+          "id": "e3",
+          "fromNode": "n_host",
+          "fromPort": "pwr_3v3",
+          "toNode": "n_isomux",
+          "toPort": "vcc1_pri"
+        },
+        {
+          "id": "e4",
+          "fromNode": "n_host",
+          "fromPort": "gnd",
+          "toNode": "n_isomux",
+          "toPort": "gnd1_pri"
+        },
+        {
+          "id": "e5",
+          "fromNode": "n_host",
+          "fromPort": "i2c1",
+          "toNode": "n_isomux",
+          "toPort": "i2c_pri"
+        },
+        {
+          "id": "e6",
+          "fromNode": "n_dcdc",
+          "fromPort": "p_3v3_iso",
+          "toNode": "n_isomux",
+          "toPort": "vcc2_iso"
+        },
+        {
+          "id": "e7",
+          "fromNode": "n_dcdc",
+          "fromPort": "gnd_iso",
+          "toNode": "n_isomux",
+          "toPort": "gnd2_iso"
+        },
+        {
+          "id": "e8",
+          "fromNode": "n_dcdc",
+          "fromPort": "p_3v3_iso",
+          "toNode": "n_bme",
+          "toPort": "vdd"
+        },
+        {
+          "id": "e9",
+          "fromNode": "n_dcdc",
+          "fromPort": "gnd_iso",
+          "toNode": "n_bme",
+          "toPort": "gnd"
+        },
+        {
+          "id": "e10",
+          "fromNode": "n_isomux",
+          "fromPort": "i2c_iso_ch0",
+          "toNode": "n_bme",
+          "toPort": "i2c"
+        }
+      ]
+    }
+  ],
+  "customModules": {}
+}

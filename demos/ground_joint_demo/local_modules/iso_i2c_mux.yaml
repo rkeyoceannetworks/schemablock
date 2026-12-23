@@ -1,0 +1,157 @@
+# yaml-language-server: $schema=../../../schemas/module.schema.json
+schema_version: '1.0'
+module:
+  id: iso_i2c_mux
+  name: Isolated I2C Mux (ADuM1250 + TCA9548A)
+  version: 1.2.0
+  category: Isolated Interface
+  description: 2.5kVrms galvanically isolated I2C bus bridge paired with a secondary-side
+    TCA9548A multiplexer.
+  isolated_barrier: true
+  isolation_rating: 2.5kV
+power_domains:
+  pwr_vcc1_pri:
+    direction: consumer
+    voltage: 2.97V-3.63V
+    nominal: 3.3V
+  gnd_gnd1_pri:
+    direction: ground
+    voltage: 0V
+  pwr_vcc2_iso:
+    direction: consumer
+    voltage: 2.97V-3.63V
+    nominal: 3.3V
+  gnd_gnd2_iso:
+    direction: ground
+    voltage: 0V
+interfaces:
+  vcc1_pri:
+    label: VCC1_PRI
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_vcc1_pri
+    signals:
+      vcc:
+        role: power_supply
+  gnd1_pri:
+    label: GND1_PRI
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd_gnd1_pri
+    signals:
+      gnd:
+        role: ground_reference
+  i2c_pri:
+    label: I2C_PRI
+    protocol: i2c
+    direction: bidirectional
+    required: true
+    power_domain: pwr_vcc1_pri
+    signals:
+      sda:
+        role: i2c_data
+      scl:
+        role: i2c_clock
+  vcc2_iso:
+    label: VCC2_ISO
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_vcc2_iso
+    signals:
+      vcc:
+        role: power_supply
+  gnd2_iso:
+    label: GND2_ISO
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd_gnd2_iso
+    signals:
+      gnd:
+        role: ground_reference
+  i2c_iso_ch0:
+    label: I2C_ISO_CH0
+    protocol: i2c
+    direction: bidirectional
+    required: false
+    power_domain: pwr_vcc2_iso
+    signals:
+      sda:
+        role: i2c_data
+      scl:
+        role: i2c_clock
+  i2c_iso_ch1:
+    label: I2C_ISO_CH1
+    protocol: i2c
+    direction: bidirectional
+    required: false
+    power_domain: pwr_vcc2_iso
+    signals:
+      sda:
+        role: i2c_data
+      scl:
+        role: i2c_clock
+physical_variants:
+  default_module:
+    kicad_footprint: SchemaBlock:Generic_Module
+    dimensions_mm:
+      width: 25.4
+      height: 25.4
+    pin_map:
+      '1': vcc1_pri.vcc
+      '2': gnd1_pri.gnd
+      '3': i2c_pri.sda
+      '4': i2c_pri.scl
+      '5': vcc2_iso.vcc
+      '6': gnd2_iso.gnd
+      '7': i2c_iso_ch0.sda
+      '8': i2c_iso_ch0.scl
+      '9': i2c_iso_ch1.sda
+      '10': i2c_iso_ch1.scl
+visual:
+  size:
+    width: 252
+    height: 150
+  pin_anchors:
+    vcc1_pri:
+      side: left
+      offset: 0.25
+    gnd1_pri:
+      side: left
+      offset: 0.5
+    i2c_pri:
+      side: left
+      offset: 0.75
+    vcc2_iso:
+      side: right
+      offset: 0.2
+    gnd2_iso:
+      side: right
+      offset: 0.4
+    i2c_iso_ch0:
+      side: right
+      offset: 0.6
+    i2c_iso_ch1:
+      side: right
+      offset: 0.8
+exports:
+  kicad:
+    lib_source: local
+    symbol: SchemaBlock:iso_i2c_mux
+    default_variant: default_module
+parameters:
+  i2c_address:
+    type: enum
+    default: '0x70'
+    options:
+    - '0x70'
+    - '0x71'
+    - '0x72'
+    - '0x73'
+    - '0x74'
+    - '0x75'
+    - '0x76'
+    - '0x77'

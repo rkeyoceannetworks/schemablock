@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../schemas/sheet.schema.json
+schema_version: '1.0'
+sheet:
+  id: rpi_1wire_carrier
+  name: RPi 1-Wire Carrier
+  version: 0.1.0
+instances:
+  n_host:
+    module: rpi_40pin_host
+    canvas_pos:
+      x: 60
+      y: 120
+  n_bridge:
+    module: i2c_1wire_bridge
+    canvas_pos:
+      x: 430
+      y: 120
+    parameters:
+      i2c_address: '0x18'
+  n_term:
+    module: onewire_terminal
+    canvas_pos:
+      x: 800
+      y: 130
+nets:
+  net_pwr_3v3:
+    endpoints:
+    - n_host.pwr_3v3
+    - n_bridge.vdd
+    - n_term.vdd
+  net_gnd:
+    endpoints:
+    - n_host.gnd
+    - n_bridge.gnd
+    - n_term.gnd
+  net_i2c1:
+    endpoints:
+    - n_host.i2c1
+    - n_bridge.i2c_host
+  net_onewire_bus:
+    endpoints:
+    - n_bridge.onewire_bus
+    - n_term.p_1w_data

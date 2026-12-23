@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../../schemas/module.schema.json
+schema_version: '1.0'
+module:
+  id: bme280_sensor
+  name: BME280 Env Sensor
+  version: 1.0.0
+  category: Sensor
+  description: Bosch BME280 temperature, humidity, and barometric pressure sensor
+    over I2C.
+power_domains:
+  pwr_vdd:
+    direction: consumer
+    voltage: 2.97V-3.63V
+    nominal: 3.3V
+  gnd_gnd:
+    direction: ground
+    voltage: 0V
+interfaces:
+  vdd:
+    label: VDD_3V3
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_vdd
+    signals:
+      vcc:
+        role: power_supply
+  gnd:
+    label: GND
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd_gnd
+    signals:
+      gnd:
+        role: ground_reference
+  i2c:
+    label: I2C_BUS
+    protocol: i2c
+    direction: bidirectional
+    required: true
+    power_domain: pwr_vdd
+    signals:
+      sda:
+        role: i2c_data
+      scl:
+        role: i2c_clock
+physical_variants:
+  default_module:
+    kicad_footprint: SchemaBlock:Generic_Module
+    dimensions_mm:
+      width: 25.4
+      height: 25.4
+    pin_map:
+      '1': vdd.vcc
+      '2': gnd.gnd
+      '3': i2c.sda
+      '4': i2c.scl
+visual:
+  size:
+    width: 252
+    height: 150
+  pin_anchors:
+    vdd:
+      side: left
+      offset: 0.25
+    gnd:
+      side: left
+      offset: 0.5
+    i2c:
+      side: left
+      offset: 0.75
+exports:
+  kicad:
+    lib_source: local
+    symbol: SchemaBlock:bme280_sensor
+    default_variant: default_module
+parameters:
+  i2c_address:
+    type: enum
+    default: '0x76'
+    options:
+    - '0x76'
+    - '0x77'

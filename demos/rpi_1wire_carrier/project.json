@@ -1,0 +1,83 @@
+{
+  "format": "schemablock-project",
+  "schema_version": "0.6",
+  "readOnly": true,
+  "projectName": "RPi 1-Wire Carrier (Valid)",
+  "activeSheetId": "rpi_1wire_carrier",
+  "sheets": [
+    {
+      "id": "rpi_1wire_carrier",
+      "name": "RPi 1-Wire Carrier",
+      "nodes": [
+        {
+          "id": "n_host",
+          "moduleId": "rpi_40pin_host",
+          "x": 60,
+          "y": 120,
+          "variant": "rpi3b_plus",
+          "groundDomain": "GND_SYS"
+        },
+        {
+          "id": "n_bridge",
+          "moduleId": "i2c_1wire_bridge",
+          "x": 430,
+          "y": 120,
+          "i2cAddr": "0x18",
+          "groundDomain": "GND_SYS"
+        },
+        {
+          "id": "n_term",
+          "moduleId": "onewire_terminal",
+          "x": 800,
+          "y": 130,
+          "groundDomain": "GND_SYS"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "fromNode": "n_host",
+          "fromPort": "pwr_3v3",
+          "toNode": "n_bridge",
+          "toPort": "vdd"
+        },
+        {
+          "id": "e2",
+          "fromNode": "n_host",
+          "fromPort": "gnd",
+          "toNode": "n_bridge",
+          "toPort": "gnd"
+        },
+        {
+          "id": "e3",
+          "fromNode": "n_host",
+          "fromPort": "i2c1",
+          "toNode": "n_bridge",
+          "toPort": "i2c_host"
+        },
+        {
+          "id": "e4",
+          "fromNode": "n_host",
+          "fromPort": "pwr_3v3",
+          "toNode": "n_term",
+          "toPort": "vdd"
+        },
+        {
+          "id": "e5",
+          "fromNode": "n_bridge",
+          "fromPort": "onewire_bus",
+          "toNode": "n_term",
+          "toPort": "p_1w_data"
+        },
+        {
+          "id": "e6",
+          "fromNode": "n_bridge",
+          "fromPort": "gnd",
+          "toNode": "n_term",
+          "toPort": "gnd"
+        }
+      ]
+    }
+  ],
+  "customModules": {}
+}

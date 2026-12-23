@@ -3,11 +3,19 @@ web/node_modules/
 node_modules/
 web/build/
 web/dist/
+web/.vite/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .env.local
 .env.*.local
+*.local
+
+# SchemaBlock generated project outputs & rolling auto-backups
+projects/*/build/
+projects/*/.backups/
+demos/*/build/
+demos/*/.backups/
 
 # Python backend & validator
 __pycache__/
@@ -24,18 +32,21 @@ venv/
 *.lck
 ~*.lck
 fp-info-cache
+*.kicad_sch-bak
+*.kicad_pcb-bak
+_autosave-*
 
-# Editor / OS metadata
+# Editor / OS metadata & local backup copies
 .vscode/
 .idea/
 .DS_Store
 *~
+.#*
+#*#
+.*.swp
+*.swp
 *.swp.history/
-*.kicad_sch-bak
-*.kicad_pcb-bak
-_autosave-*
 **/devel/
-*_old.py
-*_old.yaml
+*_old*.py
+*_old*.yaml
 * (copy)*
-__pycache__/

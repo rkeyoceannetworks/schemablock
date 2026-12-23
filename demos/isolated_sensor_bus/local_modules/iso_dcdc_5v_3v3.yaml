@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=../../../schemas/module.schema.json
+schema_version: '1.0'
+module:
+  id: iso_dcdc_5v_3v3
+  name: Isolated DC-DC 5V->3.3V (1W)
+  version: 1.0.0
+  category: Isolated Power
+  description: 2.5kVrms isolated 1W DC-DC converter powering secondary isolated sensor
+    buses.
+  isolated_barrier: true
+  isolation_rating: 2.5kV
+power_domains:
+  pwr_vin_5v:
+    direction: consumer
+    voltage: 4.5V-5.5V
+    nominal: 5V
+  gnd_gnd_pri:
+    direction: ground
+    voltage: 0V
+  pwr_p_3v3_iso:
+    direction: provider
+    voltage: 3.3V
+    nominal: 3.3V
+  gnd_gnd_iso:
+    direction: ground
+    voltage: 0V
+interfaces:
+  vin_5v:
+    label: VIN_5V
+    protocol: power_rail
+    direction: power
+    required: true
+    power_domain: pwr_vin_5v
+    signals:
+      vcc:
+        role: power_supply
+  gnd_pri:
+    label: GND_PRI
+    protocol: power_rail
+    direction: ground
+    required: true
+    power_domain: gnd_gnd_pri
+    signals:
+      gnd:
+        role: ground_reference
+  p_3v3_iso:
+    label: 3V3_ISO
+    protocol: power_rail
+    direction: power
+    required: false
+    power_domain: pwr_p_3v3_iso
+    signals:
+      vcc:
+        role: power_supply
+  gnd_iso:
+    label: GND_ISO
+    protocol: power_rail
+    direction: ground
+    required: false
+    power_domain: gnd_gnd_iso
+    signals:
+      gnd:
+        role: ground_reference
+physical_variants:
+  default_module:
+    kicad_footprint: SchemaBlock:Generic_Module
+    dimensions_mm:
+      width: 25.4
+      height: 25.4
+    pin_map:
+      '1': vin_5v.vcc
+      '2': gnd_pri.gnd
+      '3': p_3v3_iso.vcc
+      '4': gnd_iso.gnd
+visual:
+  size:
+    width: 252
+    height: 150
+  pin_anchors:
+    vin_5v:
+      side: left
+      offset: 0.33
+    gnd_pri:
+      side: left
+      offset: 0.67
+    p_3v3_iso:
+      side: right
+      offset: 0.33
+    gnd_iso:
+      side: right
+      offset: 0.67
+exports:
+  kicad:
+    lib_source: local
+    symbol: SchemaBlock:iso_dcdc_5v_3v3
+    default_variant: default_module

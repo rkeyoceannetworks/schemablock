@@ -29,6 +29,13 @@ cat << 'EOF' > src/index.css
 @import "tailwindcss";
 EOF
 
+#5. Enable Tailwind in src/index.css
+
+cat << 'EOF' > src/index.css
+@import "tailwindcss";
+@source "./";
+EOF
+
 echo ""
 echo "Setup complete! Now copy SchemaBlockApp.jsx into web/src/App.jsx and run:"
 echo "  cd web && npm run dev"

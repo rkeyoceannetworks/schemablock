@@ -47,10 +47,12 @@ UNIT_ALIASES = {
 
 
 def normalize_unit_symbol(unit: str) -> str:
+    """Normalize equivalent resistance unit labels to the canonical Ω symbol."""
     return UNIT_ALIASES.get(unit, unit)
 
 
 def parse_unit_si(value: Any) -> tuple[float, str] | None:
+    """Parse an SI unit string into (si_value, normalized_unit)."""
     parsed = parse_unit(value)
     if parsed is None:
         return None
@@ -65,6 +67,7 @@ def parse_unit_scale(unit_spec: str) -> tuple[float, str] | None:
 
 
 def parse_unit_range_si(value: Any) -> tuple[float, float, str] | None:
+    """Parse a single SI value or min..max / min-max range into (min_si, max_si, unit)."""
     if not isinstance(value, str) or not value.strip():
         return None
     parts = RANGE_SPLIT_RE.split(value.strip())
@@ -88,6 +91,7 @@ def parse_unit_range_si(value: Any) -> tuple[float, float, str] | None:
 
 
 def format_si(value: float, unit: str) -> str:
+    """Format an SI float value into a human-readable string with SI prefix."""
     abs_val = abs(value)
     if unit == "V":
         return f"{value:.2f}V"
@@ -104,7 +108,41 @@ def format_si(value: float, unit: str) -> str:
     return f"{value:g}{unit}"
 
 
+def resolve_default_modules_dir() -> Path:
+    """Resolve the default shared modules directory, preferring library/modules/."""
+    repo_root = SCRIPT_DIR.parent
+    library_modules = repo_root / "library" / "modules"
+    if library_modules.is_dir():
+        return library_modules
+    # Graceful fallback while a repo is still using the legacy top-level modules/ layout
+    legacy_modules = repo_root / "modules"
+    if legacy_modules.is_dir():
+        return legacy_modules
+    return library_modules
+
+
+def find_project_local_modules_dir(sheet_path: Path) -> Path | None:
+    """Locate projects/<name>/local_modules/ relative to a sheet YAML path, if present."""
+    resolved = sheet_path.resolve()
+    search_dir = resolved if resolved.is_dir() else resolved.parent
+
+    for parent in (search_dir, *search_dir.parents):
+        # Standard layout: projects/<name>/sheets/<sheet>.yaml -> projects/<name>/local_modules/
+        if parent.name == "sheets":
+            candidate = parent.parent / "local_modules"
+            if candidate.is_dir():
+                return candidate
+        # Direct project root marker (e.g., sheet placed next to project.json)
+        if (parent / "project.json").is_file() and (parent / "local_modules").is_dir():
+            return parent / "local_modules"
+        # Stop climbing once we reach the repository root
+        if (parent / "library").is_dir() and (parent / "projects").is_dir():
+            break
+    return None
+
+
 def load_module_library(modules_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Path]]:
+    """Load all module YAML definitions recursively from a single directory."""
     modules: dict[str, dict[str, Any]] = {}
     paths: dict[str, Path] = {}
     if not modules_dir.is_dir():
@@ -123,7 +161,24 @@ def load_module_library(modules_dir: Path) -> tuple[dict[str, dict[str, Any]], d
     return modules, paths
 
 
+def merge_module_libraries(
+    base_modules: dict[str, dict[str, Any]],
+    base_paths: dict[str, Path],
+    override_dir: Path | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Path]]:
+    """Overlay project-local module overrides on top of the shared library."""
+    if override_dir is None or not override_dir.is_dir():
+        return base_modules, base_paths
+    local_modules, local_paths = load_module_library(override_dir)
+    if not local_modules:
+        return base_modules, base_paths
+    # Local module definitions override any shared library module with the same module.id
+    return {**base_modules, **local_modules}, {**base_paths, **local_paths}
+
+
 class SheetValidator:
+    """Validates a single SchemaBlock sheet against resolved module definitions."""
+
     def __init__(self, modules: dict[str, dict[str, Any]], module_paths: dict[str, Path]) -> None:
         self.modules = modules
         self.module_paths = module_paths
@@ -311,8 +366,11 @@ class SheetValidator:
         return {"raw": raw_val, "si_value": None, "unit": ""}
 
     def _check_instances(self, raw_instances: Any) -> dict[str, dict[str, Any]]:
-        if not isinstance(raw_instances, dict) or not raw_instances:
-            self.error("instances", "must be a non-empty mapping of instance_id -> definition")
+        if not isinstance(raw_instances, dict):
+            self.error("instances", "must be a mapping of instance_id -> definition")
+            return {}
+        if not raw_instances:
+            self.warn("instances", "sheet has no instances yet (blank draft)")
             return {}
 
         resolved: dict[str, dict[str, Any]] = {}
@@ -434,8 +492,11 @@ class SheetValidator:
     def _check_nets(
         self, raw_nets: Any, instances: dict[str, dict[str, Any]]
     ) -> dict[str, list[tuple[str, str]]]:
-        if not isinstance(raw_nets, dict) or not raw_nets:
-            self.error("nets", "must be a non-empty mapping of net_id -> definition")
+        if not isinstance(raw_nets, dict):
+            self.error("nets", "must be a mapping of net_id -> definition")
+            return {}
+        if not raw_nets:
+            self.warn("nets", "sheet has no nets yet (unwired draft)")
             return {}
 
         resolved_nets: dict[str, list[tuple[str, str]]] = {}
@@ -962,6 +1023,7 @@ class SheetValidator:
 
 
 def collect_yaml_files(targets: list[str]) -> list[Path]:
+    """Collect YAML files from explicit paths or recursively from directories."""
     files: list[Path] = []
     for raw in targets:
         p = Path(raw)
@@ -976,6 +1038,7 @@ def collect_yaml_files(targets: list[str]) -> list[Path]:
 def validate_sheet_file(
     path: Path, modules: dict[str, dict[str, Any]], module_paths: dict[str, Path]
 ) -> dict[str, Any]:
+    """Load and validate a single sheet YAML file using the supplied module registry."""
     try:
         raw_text = path.read_text(encoding="utf-8")
         data = yaml.load(raw_text, Loader=UniqueKeySafeLoader)
@@ -1005,24 +1068,36 @@ def main() -> int:
     parser.add_argument(
         "--modules-dir",
         type=Path,
-        default=SCRIPT_DIR.parent / "modules",
-        help="Directory containing module YAML definitions (default: <repo>/modules)",
+        default=resolve_default_modules_dir(),
+        help="Shared module YAML directory (default: <repo>/library/modules)",
+    )
+    parser.add_argument(
+        "--local-modules-dir",
+        type=Path,
+        default=None,
+        help="Optional project-local module overrides directory (auto-detected per sheet if omitted)",
     )
     parser.add_argument("--strict", action="store_true", help="Treat warnings as failures")
     parser.add_argument("--json", action="store_true", help="Output results as JSON")
     args = parser.parse_args()
 
-    modules, module_paths = load_module_library(args.modules_dir)
-    if not modules:
-        print(f"No module YAML files found in {args.modules_dir}", file=sys.stderr)
-        return 1
+    base_modules, base_paths = load_module_library(args.modules_dir)
 
     files = collect_yaml_files(args.paths)
     if not files:
         print("No sheet YAML files found.", file=sys.stderr)
         return 1
 
-    results = [validate_sheet_file(f, modules, module_paths) for f in files]
+    results: list[dict[str, Any]] = []
+    for sheet_file in files:
+        local_dir = args.local_modules_dir or find_project_local_modules_dir(sheet_file)
+        sheet_modules, sheet_paths = merge_module_libraries(base_modules, base_paths, local_dir)
+        if not sheet_modules:
+            detail = f"{args.modules_dir}" + (f" or {local_dir}" if local_dir else "")
+            print(f"No module YAML files found in {detail}", file=sys.stderr)
+            return 1
+        results.append(validate_sheet_file(sheet_file, sheet_modules, sheet_paths))
+
     failed = any(
         (not r["valid"]) or (args.strict and bool(r["warnings"]))
         for r in results

@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../schemas/module.schema.json
+# yaml-language-server: $schema=../../schemas/module.schema.json
 #
 # templates/module_template.yaml
 # Canonical reference template for schemablock schema_version "1.0".
